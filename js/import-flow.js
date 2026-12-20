@@ -104,13 +104,23 @@ async function importWithMapping(mapping) {
   // (two SL tickets) are real. If one is already here, add only the other.
   const alreadyHave = new Map([...existing].map(([key, ids]) => [key, ids.length]));
   const importedIds = [];
+  const newCategories = new Set();
   for (const tx of transactions) {
     const key = txKey(tx);
     if (alreadyHave.get(key) > 0) {
       alreadyHave.set(key, alreadyHave.get(key) - 1);
       continue;
     }
-    EventStore.append(EventTypes.TRANSACTION_IMPORTED, tx);
+    const { category, ...imported } = tx;
+    EventStore.append(EventTypes.TRANSACTION_IMPORTED, imported);
+    if (category) {
+      if (!state.categories.has(category) && !newCategories.has(category)) {
+        EventStore.append(EventTypes.CATEGORY_ADDED, { category });
+        newCategories.add(category);
+      }
+      EventStore.append(EventTypes.TRANSACTION_CLASSIFIED, { transactionId: tx.id, category, source: 'manual' });
+    }
+    if (mapping.markPaid) EventStore.append(EventTypes.TRANSACTION_PAID, { transactionId: tx.id, paid: true });
     importedIds.push(tx.id);
   }
   const imported = importedIds.length;
@@ -209,6 +219,10 @@ function parseRowsWithMapping(rows, mapping) {
       currency: CONFIG.currency,
       amount: Math.abs(amount)
     };
+    if (mapping.categoryCol != null) {
+      const category = String(row[mapping.categoryCol] || '').trim();
+      if (category) tx.category = category;
+    }
 
     // Non-expense rows (deposits, pending authorizations, …) are recorded rather
     // than dropped, so the caller can retract earlier imports of the same row.
