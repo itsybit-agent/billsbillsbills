@@ -39,6 +39,29 @@ export async function listModels(url) {
     .map(m => m.name);
 }
 
+/**
+ * The model to use: the saved one if Ollama still has it, otherwise one of the same family
+ * (qwen3.8:27b -> qwen3.8-64k), otherwise the first model Ollama has. Null when it has none.
+ */
+export function pickModel(saved, available) {
+  if (!available.length) return null;
+  if (saved && available.includes(saved)) return saved;
+  const family = (n) => n.split(/[:-]/)[0];
+  return (saved && available.find(n => family(n) === family(saved))) || available[0];
+}
+
+/** Settings with a model Ollama really has; a missing model is swapped and remembered. */
+async function usableSettings() {
+  const settings = getOllamaSettings();
+  let available;
+  try { available = await listModels(settings.url); }
+  catch { throw new Error(`Can't reach Ollama at ${settings.url}. Is it running?`); }
+  const model = pickModel(settings.model, available);
+  if (!model) throw new Error('Ollama has no models yet. Pull one first, e.g. ollama pull qwen3:8b');
+  if (model !== settings.model) saveOllamaSettings({ ...settings, model });
+  return { ...settings, model };
+}
+
 /** Transactions still on the 'Other' fallback, grouped by description. */
 export function unmatchedGroups() {
   const groups = new Map();
@@ -123,8 +146,7 @@ async function classifyBatch(batch, categories, settings, signal) {
  * each batch; returns how many transactions got a category.
  */
 export async function suggestCategories({ onProgress, signal } = {}) {
-  const settings = getOllamaSettings();
-  if (!settings.model) throw new Error('Pick an Ollama model in the Rules tab first');
+  const settings = await usableSettings();
 
   const categories = [...state.categories].sort();
   const groups = unmatchedGroups();
@@ -148,8 +170,7 @@ export async function suggestCategories({ onProgress, signal } = {}) {
 
 /** Stream a short plain-language summary of the insight facts. */
 export async function summarizeInsights(facts, onText, signal) {
-  const settings = getOllamaSettings();
-  if (!settings.model) throw new Error('Pick an Ollama model in the Rules tab first');
+  const settings = await usableSettings();
   const res = await fetch(`${baseUrl(settings.url)}/api/chat`, {
     method: 'POST',
     signal,
