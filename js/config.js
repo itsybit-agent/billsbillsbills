@@ -74,8 +74,23 @@ export const BANK_NORWEGIAN_MAPPING = {
 export const PAYMENT_DESCRIPTIONS = /^\s*(inbetalning|avbetalning)\b/i;
 export const isPaymentRow = description => PAYMENT_DESCRIPTIONS.test(description || '');
 
+// History: older spending from a spreadsheet, already sorted and long since paid.
+// Columns: Date | Merchant | Amount | History category. Rows arrive sorted under
+// their category (as if chosen by hand) and marked paid, so they never reach To pay.
+export const HISTORY_MAPPING = {
+  name: 'History (sorted)',
+  headerPattern: 'History category',
+  dateCol: 0,
+  descriptionCol: 1,
+  amountCol: 2,
+  categoryCol: 3,
+  markPaid: true,
+  skipPatterns: [],
+  expensesOnly: false
+};
+
 // Built-in formats, tried in order during auto-detection.
-export const BUILTIN_MAPPINGS = [DEFAULT_MAPPING, BANK_NORWEGIAN_MAPPING];
+export const BUILTIN_MAPPINGS = [HISTORY_MAPPING, DEFAULT_MAPPING, BANK_NORWEGIAN_MAPPING];
 
 export function getColumnMapping() {
   const stored = localStorage.getItem(CONFIG.mappingKey);
