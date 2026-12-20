@@ -27,7 +27,7 @@ import { storyOverlay, slideCount } from './ui/story.js';
 // UI-only state (everything else is projected from events)
 const ui = {
   screen: 'home', sortFilter: null, sortFrom: 'home', sortLimit: 0,
-  menu: false, story: -1, lastImport: null, search: '', allLimit: 0,
+  menu: false, story: -1, lastImport: null, search: '', allLimit: 0, allMonth: '', allStatus: 'all', allCategory: '', allView: 'list',
   aiProgress: null, aiStatus: '', models: null,
   paySelected: new Set(), // categories ticked to pay together in one transfer
   openRows: new Set(),    // To pay categories whose row list is expanded
@@ -295,6 +295,12 @@ document.addEventListener('click', async (e) => {
     catch (err) { out.textContent = `✗ ${err.message}`; }
     return;
   }
+  const af = e.target.closest('[data-allstatus],[data-allview]');
+  if (af) {
+    if (af.dataset.allstatus) { ui.allStatus = af.dataset.allstatus; ui.allLimit = 0; }
+    if (af.dataset.allview) ui.allView = af.dataset.allview;
+    keepScroll(render); return;
+  }
   if (e.target.closest('#confirmImportBtn')) { confirmImport(); return; }
   if (e.target.closest('#cancelImportBtn')) { cancelImport(); return; }
 
@@ -390,6 +396,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   rememberOpenLists();
   const t = e.target;
+  if (t.id === 'allMonth' || t.id === 'allCategory') { ui[t.id] = t.value; ui.allLimit = 0; render(); return; }
   if (t.id === 'payMonth') { ui.payMonth = t.value; ui.paySelected.clear(); render(); return; }
   if (t.dataset.reclass) {
     const tx = state.transactions[t.dataset.reclass];
