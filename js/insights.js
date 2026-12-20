@@ -62,8 +62,14 @@ export function computeInsights() {
   const byCategory = sumBy(year, t => t.category || 'Other');
   const prevByCategory = sumBy(prevYear, t => t.category || 'Other');
 
+  // The year before often has only a month or two imported: compare average months, not sums
+  const prevMonths = new Set(prevYear.map(t => monthKey(t.date))).size;
+  const perMonth = (amount, n) => (n ? amount / n : 0);
   const categories = Object.entries(byCategory)
-    .map(([category, amount]) => ({ category, amount, prev: prevByCategory[category] || 0 }))
+    .map(([category, amount]) => ({
+      category, amount, prev: prevByCategory[category] || 0,
+      monthly: perMonth(amount, months.length), prevMonthly: perMonth(prevByCategory[category] || 0, prevMonths)
+    }))
     .sort((a, b) => b.amount - a.amount);
 
   const merchants = {};
@@ -88,7 +94,8 @@ export function computeInsights() {
   const mostVisited = Object.values(merchants).sort((a, b) => b.count - a.count)[0];
 
   return {
-    from, to: latest, months, total, prevTotal, hasPrev: prevYear.length > 0,
+    from, to: latest, months, total, prevTotal, hasPrev: prevYear.length > 0, prevMonths,
+    monthly: perMonth(total, months.length), prevMonthly: perMonth(prevTotal, prevMonths),
     byMonth, categories, topMerchants, recurring, biggest, mostVisited, count: year.length
   };
 }
@@ -111,19 +118,22 @@ export function renderInsights() {
   const avgMonth = data.total / data.months.length;
   const top = data.categories[0];
 
+  const kr = n => formatCurrency(Math.round(n));
+  const based = n => `${n} month${n === 1 ? '' : 's'}`;
   const highlights = [
-    `You spent <strong>${formatCurrency(Math.round(data.total))}</strong> from ${data.from} to ${data.to}, about ${formatCurrency(Math.round(avgMonth))} a month.`,
-    data.hasPrev ? `That is ${change(data.total, data.prevTotal)} compared with the 12 months before.` : '',
+    `You spent <strong>${kr(data.total)}</strong> from ${data.from} to ${data.to}, about ${kr(avgMonth)} a month.`,
+    data.hasPrev ? `The year before averaged ${kr(data.prevMonthly)} a month${data.prevMonths >= 3 ? ` (from ${based(data.prevMonths)} of data): ${change(data.monthly, data.prevMonthly)} a month now.` : `, but that is from only ${based(data.prevMonths)} of imported data, so no percentages until there are 3.`}` : '',
     top ? `<strong>${escapeHTML(top.category)}</strong> is the biggest category at ${Math.round(top.amount / data.total * 100)}% of spending.` : '',
     data.recurring.length ? `${data.recurring.length} things look like subscriptions, about ${formatCurrency(Math.round(data.recurring.reduce((s, r) => s + r.monthly, 0)))} a month together.` : ''
   ].filter(Boolean);
 
-  const movers = data.hasPrev
-    ? data.categories.filter(c => c.prev > 0 && Math.abs(c.amount - c.prev) > 1000)
-        .sort((a, b) => Math.abs(b.amount - b.prev) - Math.abs(a.amount - a.prev)).slice(0, 3)
+  // Biggest moves in an average month, only when the year before has enough months to compare
+  const movers = data.hasPrev && data.prevMonths >= 3
+    ? data.categories.filter(c => c.prev > 0 && Math.abs(c.monthly - c.prevMonthly) > 300)
+        .sort((a, b) => Math.abs(b.monthly - b.prevMonthly) - Math.abs(a.monthly - a.prevMonthly)).slice(0, 3)
     : [];
   for (const m of movers) {
-    highlights.push(`${escapeHTML(m.category)} went from ${formatCurrency(Math.round(m.prev))} to ${formatCurrency(Math.round(m.amount))} ${change(m.amount, m.prev)}.`);
+    highlights.push(`${escapeHTML(m.category)} went from ${kr(m.prevMonthly)} to ${kr(m.monthly)} a month ${change(m.monthly, m.prevMonthly)}.`);
   }
 
   $('#insightsView').innerHTML = `
@@ -152,13 +162,13 @@ export function renderInsights() {
     <div class="section">
       <h3>Per category</h3>
       <table class="table">
-        <thead><tr><th>Category</th><th class="amount">${data.months.length} months</th><th class="amount">Per month</th>${data.hasPrev ? '<th class="amount">vs year before</th>' : ''}</tr></thead>
+        <thead><tr><th>Category</th><th class="amount">${data.months.length} months</th><th class="amount">Per month</th>${data.hasPrev ? `<th class="amount" title="Average month in the year before, from ${based(data.prevMonths)} of data">Year before /mo<br><small>${based(data.prevMonths)} of data</small></th><th class="amount">Change /mo</th>` : ''}</tr></thead>
         <tbody>
           ${data.categories.map(c => `<tr>
             <td>${escapeHTML(c.category)}</td>
             <td class="amount">${formatCurrency(Math.round(c.amount))}</td>
             <td class="amount">${formatCurrency(Math.round(c.amount / data.months.length))}</td>
-            ${data.hasPrev ? `<td class="amount">${change(c.amount, c.prev)}</td>` : ''}
+            ${data.hasPrev ? `<td class="amount">${c.prev ? kr(c.prevMonthly) : '<span class="insight-change">–</span>'}</td><td class="amount">${data.prevMonths >= 3 ? change(c.monthly, c.prevMonthly) : '<span class="insight-change" title="Fewer than 3 months of data the year before">–</span>'}</td>` : ''}
           </tr>`).join('')}
         </tbody>
       </table>
@@ -208,9 +218,9 @@ export function insightsFacts() {
   if (!d) return '';
   const r = n => Math.round(n);
   return [
-    `Period: ${d.from} to ${d.to}. Total ${r(d.total)} SEK${d.hasPrev ? `, previous 12 months ${r(d.prevTotal)} SEK` : ''}.`,
+    `Period: ${d.from} to ${d.to}. Total ${r(d.total)} SEK, ${r(d.monthly)} SEK a month${d.hasPrev ? `; the year before has only ${d.prevMonths} month(s) of data, averaging ${r(d.prevMonthly)} SEK a month (compare months, not totals)` : ''}.`,
     `Per month: ${d.months.map(m => `${m} ${r(d.byMonth[m] || 0)}`).join(', ')}.`,
-    `Per category (this year / year before): ${d.categories.map(c => `${c.category} ${r(c.amount)}/${r(c.prev)}`).join(', ')}.`,
+    `Per category, SEK a month (this year / year before): ${d.categories.map(c => `${c.category} ${r(c.monthly)}/${r(c.prevMonthly)}`).join(', ')}.`,
     `Top merchants: ${d.topMerchants.map(m => `${m.name} ${r(m.amount)} (${m.count}×)`).join(', ')}.`,
     `Recurring: ${d.recurring.map(x => `${x.name} ~${r(x.monthly)}/month`).join(', ') || 'none'}.`
   ].join('\n');
