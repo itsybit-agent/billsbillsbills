@@ -14,6 +14,7 @@ import { toSort, confirmMerchant, excludeMerchant, payCategory, undoPayment, isS
 import { getOllamaSettings, saveOllamaSettings, listModels, suggestCategories, summarizeInsights } from './ollama.js';
 import { renderInsights, insightsFacts } from './insights.js';
 import { wireTrendTooltips, chartImage, toggleTrendCategory, MAX_COMPARE } from './ui/trends.js';
+import { monthCardImage } from './ui/month-card.js';
 import { EventStore } from './event-store.js';
 import { EventTypes } from './config.js';
 import { esc, f0, toast } from './ui/kit.js';
@@ -200,10 +201,10 @@ document.addEventListener('toggle', (e) => {
   if (e.target.open) set.add(key); else set.delete(key);
 }, true);
 
-/** Share the trend chart as an image: share sheet on phones, download elsewhere. */
-async function shareChart() {
+/** Share an image: share sheet on phones, download elsewhere. */
+async function shareImage(make) {
   try {
-    const file = await chartImage(ui);
+    const file = await make(ui);
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: file.name });
       return;
@@ -364,7 +365,8 @@ document.addEventListener('click', async (e) => {
     case 'paySelected': pay([...ui.paySelected]); break;
     case 'clearSelection': ui.paySelected.clear(); render(); break;
     case 'copyPayment': savePaymentFile('text'); break;
-    case 'shareChart': shareChart(); break;
+    case 'shareChart': shareImage(chartImage); break;
+    case 'shareMonth': shareImage(monthCardImage); break;
     case 'trendTotal': ui.trendSel?.clear(); keepScroll(render); break;
     case 'csvPayment': savePaymentFile('csv'); break;
     case 'fileAll': {
@@ -397,6 +399,7 @@ document.addEventListener('change', (e) => {
   rememberOpenLists();
   const t = e.target;
   if (t.id === 'allMonth' || t.id === 'allCategory') { ui[t.id] = t.value; ui.allLimit = 0; render(); return; }
+  if (t.id === 'cardMonth') { ui.cardMonth = t.value; keepScroll(render); return; }
   if (t.id === 'payMonth') { ui.payMonth = t.value; ui.paySelected.clear(); render(); return; }
   if (t.dataset.reclass) {
     const tx = state.transactions[t.dataset.reclass];
