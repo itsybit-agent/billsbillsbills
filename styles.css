@@ -353,6 +353,7 @@ html[data-theme="dark"] { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c9
 /* Insights: month summary card */
 .monthcard { display: grid; gap: 6px; }
 .mc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-for { margin: 0; font-size: 13px; }
 .mc-total { margin: 6px 0 0; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mc-total .sub { font-size: 14px; font-weight: 400; }
 .mc-vs { margin: 0; color: var(--muted); }
