@@ -7,10 +7,13 @@ const TOP = 5;
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 /** Summary of `month` ("2026-12"); null when it isn't in the data. */
-export function monthSummary(data, month, { today } = {}) {
+export function monthSummary(data, month, { today, only } = {}) {
   const i = data.months.indexOf(month);
   if (i < 0) return null;
-  const family = data.series.filter(s => s.category !== BUSINESS);
+  // `only`: the categories picked in the trend chart, in their order; otherwise everything but business costs
+  const family = only?.length
+    ? only.map(c => data.series.find(s => s.category === c) || { category: c, values: data.months.map(() => 0) })
+    : data.series.filter(s => s.category !== BUSINESS);
   const totalAt = (k) => family.reduce((s, x) => s + x.values[k], 0);
 
   // The average month: the other months of the same year, or every other month when the year has none
@@ -21,8 +24,8 @@ export function monthSummary(data, month, { today } = {}) {
 
   const categories = family
     .map(s => ({ category: s.category, value: s.values[i], prev: i > 0 ? s.values[i - 1] : null, avg: avg(others.map(k => s.values[k])) }))
-    .filter(c => c.value > 0 || (c.avg || 0) > 0)
-    .sort((a, b) => b.value - a.value || (b.avg || 0) - (a.avg || 0));
+    .filter(c => only?.length || c.value > 0 || (c.avg || 0) > 0);
+  if (!only?.length) categories.sort((a, b) => b.value - a.value || (b.avg || 0) - (a.avg || 0));
   const top = categories.slice(0, TOP);
   const rest = categories.slice(TOP);
   if (rest.length) {
@@ -34,6 +37,7 @@ export function monthSummary(data, month, { today } = {}) {
   const ongoing = !!today && today.slice(0, 7) === month;
   return {
     month,
+    picked: !!only?.length,
     total: totalAt(i),
     prevMonth: i > 0 ? data.months[i - 1] : null,
     prev: i > 0 ? totalAt(i - 1) : null,

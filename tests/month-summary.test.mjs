@@ -42,3 +42,8 @@ test('more than five categories: the rest are summed', () => {
 });
 test('change: difference and percent', () => assert.deepEqual(change(110, 100), { diff: 10, pct: 10 }));
 test('change: nothing to compare with', () => assert.equal(change(110, null), null));
+test('picked categories only, in the order picked (business costs too if picked)', () => {
+  const s = monthSummary(data, '2026-12', { only: ['Alkohol', 'Itsybit'] });
+  assert.deepEqual(s.categories.map(c => c.category), ['Alkohol', 'Itsybit']);
+  assert.equal(s.total, 2000); assert.equal(s.prev, 1300); assert.equal(s.picked, true);
+});
