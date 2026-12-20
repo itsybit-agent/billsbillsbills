@@ -4,6 +4,7 @@
  */
 
 import { state } from '../state.js';
+import { filterTransactions, monthsOf, statusOf, STATUSES } from '../all-filter.js';
 import { lastBackup } from '../actions.js';
 import { getOllamaSettings } from '../ollama.js';
 import { esc, f0, f2, dayLabel } from './kit.js';
@@ -42,14 +43,46 @@ export function importScreen(ui) {
 }
 
 export function allScreen(ui) {
-  const q = (ui.search || '').trim().toLowerCase();
-  let txs = Object.values(state.transactions).sort((a, b) => b.date.localeCompare(a.date));
-  if (q) txs = txs.filter(t => `${t.description} ${t.location} ${t.category} ${t.date}`.toLowerCase().includes(q));
+  const every = Object.values(state.transactions);
+  const f = { q: ui.search || '', month: ui.allMonth || '', status: ui.allStatus || 'all', category: ui.allCategory || '' };
+  const txs = filterTransactions(every, f);
   const shown = txs.slice(0, ui.allLimit || 100);
   const cats = categoriesByUse();
+  const months = monthsOf(every);
+  const spent = txs.filter(t => !t.excluded).reduce((s, t) => s + t.amount, 0);
+  const unpaid = txs.filter(t => statusOf(t) === 'unpaid').reduce((s, t) => s + t.amount, 0);
+  const labels = { all: 'All', unpaid: 'Unpaid', paid: 'Paid', unsorted: 'Unsorted', excluded: 'Not an expense' };
+  const table = ui.allView === 'table';
   return `
-    <input class="input" type="search" id="search" placeholder="Search ${Object.keys(state.transactions).length} transactions" value="${esc(ui.search || '')}" aria-label="Search">
-    <p class="sub" style="margin:0">${txs.length} match${txs.length === 1 ? '' : 'es'} · ${f0(txs.filter(t => !t.excluded).reduce((s, t) => s + t.amount, 0))}</p>
+    <input class="input" type="search" id="search" placeholder="Search ${every.length} transactions" value="${esc(ui.search || '')}" aria-label="Search">
+    <div class="allfilters">
+      <select class="select" id="allMonth" aria-label="Month">
+        <option value="">All months</option>
+        ${months.map(m => `<option value="${m}" ${m === f.month ? 'selected' : ''}>${m}</option>`).join('')}
+      </select>
+      <select class="select" id="allCategory" aria-label="Category">
+        <option value="">All categories</option>
+        ${cats.map(c => `<option ${c === f.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="chips" role="group" aria-label="Status">
+      ${STATUSES.map(st => `<button class="chip ${st === f.status ? 'on' : ''}" data-allstatus="${st}" aria-pressed="${st === f.status}">${labels[st]}</button>`).join('')}
+    </div>
+    <div class="row allhead">
+      <p class="sub" style="margin:0">${txs.length} match${txs.length === 1 ? '' : 'es'} · ${f0(spent)}${unpaid ? ` · ${f0(unpaid)} unpaid` : ''}</p>
+      <div class="chips" role="group" aria-label="Show as">
+        <button class="chip ${table ? '' : 'on'}" data-allview="list" aria-pressed="${!table}">List</button>
+        <button class="chip ${table ? 'on' : ''}" data-allview="table" aria-pressed="${table}">Table</button>
+      </div>
+    </div>
+    ${table ? `
+    <div class="rawwrap"><table class="raw">
+      <thead><tr><th>Date</th><th>Merchant</th><th class="num">Amount</th><th>Category</th><th>Status</th></tr></thead>
+      <tbody>${shown.map(t => `<tr class="${t.excluded ? 'excluded' : ''}">
+        <td class="dt">${t.date}</td><td class="mer">${esc(t.description)}${t.location ? `<small>${esc(t.location)}</small>` : ''}</td><td class="num">${f2(t.amount)}</td>
+        <td>${t.source && t.category ? esc(t.category) + (t.source === 'ai' ? ' 🤖' : '') : '<span class="muted">—</span>'}</td>
+        <td><span class="st st-${statusOf(t)}">${labels[statusOf(t)]}</span></td></tr>`).join('')}
+      </tbody></table></div>` : `
     <div class="list">${shown.map(t => `
       <div class="txrow ${t.excluded ? 'excluded' : ''}">
         <span class="d">${esc(t.description)}</span><span class="num">${f2(t.amount)}</span>
@@ -65,7 +98,8 @@ export function allScreen(ui) {
           <button class="x" data-delete="${t.id}" title="Remove">✕</button>
         </div>
       </div>`).join('')}
-    </div>
+    </div>`}
+    ${!txs.length ? '<p class="sub">Nothing matches these filters.</p>' : ''}
     ${txs.length > shown.length ? `<button class="btn ghost" data-act="allMore">Show more</button>` : ''}`;
 }
 

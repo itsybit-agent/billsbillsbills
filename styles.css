@@ -327,3 +327,25 @@ html[data-theme="dark"] { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c9
 .tr-s4 { fill: var(--s4); background: var(--s4); }
 .tr-s5 { fill: var(--s5); background: var(--s5); }
 .tr-s6 { fill: var(--s6); background: var(--s6); }
+
+/* All transactions: filters and the raw table */
+.allfilters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.allfilters .select { width: 100%; }
+.allhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rawwrap { overflow-x: auto; background: var(--surface); border: 1px var(--rule-style) var(--line); border-radius: var(--r-card); }
+.raw { border-collapse: collapse; width: 100%; font-size: 14px; }
+.raw th, .raw td { padding: 8px 10px; text-align: left; border-top: 1px var(--rule-style) var(--line); white-space: nowrap; }
+.raw thead th { position: sticky; top: 0; background: var(--surface); border-top: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.raw td.mer { white-space: normal; min-width: 9ch; overflow-wrap: anywhere; }
+.raw td.mer small { display: block; font-size: 12px; color: var(--muted); }
+.raw td:nth-child(4) { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .raw { font-size: 13px; }
+  .raw th, .raw td { padding: 8px 6px; }
+  .raw .dt { font-size: 12px; }
+}
+.raw .num { text-align: right; font-variant-numeric: tabular-nums; }
+.raw tr.excluded td { color: var(--muted); }
+.raw .st { font-size: 12px; padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--line); }
+.raw .st-unpaid { border-color: var(--ink); font-weight: 600; }
+.raw .st-unsorted { border-style: dashed; }
